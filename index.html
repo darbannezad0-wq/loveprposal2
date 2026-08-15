@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Romantic Heart & Text Animation</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      user-select: none;
+    }
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at center, #1a0208 0%, #000000 100%);
+      font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+    }
+    canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    /* Start Overlay */
+    #start-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+      cursor: pointer;
+      background: rgba(0, 0, 0, 0.4);
+      transition: opacity 0.8s ease;
+    }
+    .pulse-heart {
+      font-size: 70px;
+      color: #ff3366;
+      filter: drop-shadow(0 0 25px #ff1a53);
+      animation: heartbeat 1.3s infinite ease-in-out;
+      margin-bottom: 20px;
+    }
+    .start-text {
+      color: #ffffff;
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: 2px;
+      text-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+    }
+    .start-subtext {
+      color: #ff99b3;
+      font-size: 12px;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      margin-top: 8px;
+    }
+    @keyframes heartbeat {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.25); filter: drop-shadow(0 0 40px #ff0044); }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="start-overlay">
+    <div class="pulse-heart">❤️</div>
+    <div class="start-text">Tap to Play Video</div>
+    <div class="start-subtext">Experience The Magic</div>
+  </div>
+
+  <canvas id="canvas"></canvas>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const overlay = document.getElementById('start-overlay');
+
+    let width = canvas.width = window.innerWidth;
+    let height = canvas.height = window.innerHeight;
+
+    window.addEventListener('resize', () => {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+    });
+
+    // Sequence stages
+    // 0: Idle, 1: Visualizer Intro, 2: Text Morphing, 3: Finale Neon Heart
+    let stage = 0;
+    const texts = ["3", "2", "1", "YOU", "ARE", "MY", "LOVE"];
+    let currentTextIdx = 0;
+    let textTimer = 0;
+
+    // Audio synthesizer for music & beat simulation
+    let audioCtx;
+    function initAudio() {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      playRomanticTune();
+    }
+
+    function playRomanticTune() {
+      // Romantic ambient synth progression
+      const notes = [261.63, 329.63, 392.00, 523.25, 440.00, 349.23];
+      let step = 0;
+      setInterval(() => {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(notes[step % notes.length], audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 1.2);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 1.2);
+        step++;
+      }, 350);
+    }
+
+    // Floating Petals
+    const petals = [];
+    class Petal {
+      constructor() { this.reset(); }
+      reset() {
+        this.x = Math.random() * width;
+        this.y = Math.random() * -50;
+        this.size = Math.random() * 10 + 8;
+        this.speedY = Math.random() * 1.5 + 1;
+        this.speedX = Math.sin(Math.random() * Math.PI) * 0.8;
+        this.angle = Math.random() * Math.PI * 2;
+        this.rotSpeed = (Math.random() - 0.5) * 0.03;
+        this.opacity = Math.random() * 0.6 + 0.4;
+      }
+      update() {
+        this.y += this.speedY;
+        this.x += this.speedX + Math.sin(this.y * 0.01) * 0.5;
+        this.angle += this.rotSpeed;
+        if (this.y > height + 20) this.reset();
+      }
+      draw() {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.angle);
+        ctx.globalAlpha = this.opacity;
+        ctx.fillStyle = "#ff2a5f";
+        ctx.shadowColor = "#ff0044";
+        ctx.shadowBlur = 10;
+        
+        // Draw tiny heart petal
+        ctx.beginPath();
+        const s = this.size / 15;
+        ctx.moveTo(0, 0);
+        ctx.bezierCurveTo(-5 * s, -5 * s, -10 * s, 2 * s, 0, 10 * s);
+        ctx.bezierCurveTo(10 * s, 2 * s, 5 * s, -5 * s, 0, 0);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+    for (let i = 0; i < 45; i++) petals.push(new Petal());
+
+    // Morphing Text Particles
+    const particles = [];
+    const NUM_PARTICLES = 1100;
+
+    class Particle {
+      constructor() {
+        this.x = Math.random() * width;
+        this.y = Math.random() * height;
+        this.targetX = this.x;
+        this.targetY = this.y;
+        this.baseSize = Math.random() * 2.5 + 1.5;
+        this.color = '#ffffff';
+      }
+      update() {
+        this.x += (this.targetX - this.x) * 0.08;
+        this.y += (this.targetY - this.y) * 0.08;
+      }
+      draw() {
+        ctx.save();
+        ctx.fillStyle = this.color;
+        ctx.shadowColor = '#ffffff';
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.baseSize, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+    for (let i = 0; i < NUM_PARTICLES; i++) particles.push(new Particle());
+
+    function createTextCoords(text) {
+      const offCanvas = document.createElement('canvas');
+      const offCtx = offCanvas.getContext('2d');
+      offCanvas.width = width;
+      offCanvas.height = height;
+
+      offCtx.fillStyle = '#fff';
+      offCtx.font = `bold ${Math.min(width * 0.22, 170)}px 'Poppins', sans-serif`;
+      offCtx.textAlign = 'center';
+      offCtx.textBaseline = 'middle';
+      offCtx.fillText(text, width / 2, height / 2);
+
+      const imgData = offCtx.getImageData(0, 0, width, height).data;
+      const coords = [];
+      const step = 6;
+
+      for (let y = 0; y < height; y += step) {
+        for (let x = 0; x < width; x += step) {
+          const idx = (y * width + x) * 4;
+          if (imgData[idx + 3] > 128) {
+            coords.push({ x, y });
+          }
+        }
+      }
+      return coords;
+    }
+
+    function applyTextToParticles(text) {
+      const coords = createTextCoords(text);
+      for (let i = 0; i < NUM_PARTICLES; i++) {
+        if (i < coords.length) {
+          particles[i].targetX = coords[i].x + (Math.random() - 0.5) * 4;
+          particles[i].targetY = coords[i].y + (Math.random() - 0.5) * 4;
+        } else {
+          // Extra scattered sparkles
+          const angle = Math.random() * Math.PI * 2;
+          const rad = Math.random() * 300 + 100;
+          particles[i].targetX = width / 2 + Math.cos(angle) * rad;
+          particles[i].targetY = height / 2 + Math.sin(angle) * rad;
+        }
+      }
+    }
+
+    // Heart Equation Point Generator
+    function getHeartPoint(t, scale) {
+      const x = 16 * Math.pow(Math.sin(t), 3);
+      const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+      return { x: x * scale, y: y * scale };
+    }
+
+    // Fireworks Spark System
+    const fireworks = [];
+    function addFirework(x, y) {
+      for (let i = 0; i < 35; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 4 + 1.5;
+        fireworks.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          alpha: 1,
+          color: `hsl(${Math.random() * 40 + 330}, 100%, 70%)`
+        });
+      }
+    }
+
+    // Main Render Loop
+    let time = 0;
+    let visualizerHeight = 0;
+
+    function render() {
+      ctx.clearRect(0, 0, width, height);
+      time += 0.03;
+
+      // Draw background falling petals
+      petals.forEach(p => { p.update(); p.draw(); });
+
+      if (stage === 1) {
+        // Equalizer Bar Sequence
+        visualizerHeight = Math.min(visualizerHeight + 2, 60);
+        ctx.save();
+        const bars = 50;
+        const barWidth = width / bars;
+        ctx.fillStyle = '#ff2b58';
+        ctx.shadowColor = '#ff0044';
+        ctx.shadowBlur = 15;
+        for (let i = 0; i < bars; i++) {
+          const h = Math.abs(Math.sin(time * 3 + i * 0.25)) * (visualizerHeight + 30);
+          ctx.fillRect(i * barWidth, height / 2 - h / 2, barWidth - 4, h);
+        }
+        ctx.restore();
+      } 
+      else if (stage === 2) {
+        // Particle Text Countdown & Words
+        particles.forEach(p => { p.update(); p.draw(); });
+        textTimer++;
+        if (textTimer % 75 === 0) {
+          currentTextIdx++;
+          if (currentTextIdx < texts.length) {
+            applyTextToParticles(texts[currentTextIdx]);
+          } else {
+            stage = 3; // Switch to finale
+          }
+        }
+      } 
+      else if (stage === 3) {
+        // Finale Beat Heart with Glowing Frame & Sparks
+        const beat = 1 + Math.sin(time * 4) * 0.08;
+        const scale = (Math.min(width, height) / 38) * beat;
+        
+        ctx.save();
+        ctx.translate(width / 2, height / 2 - 10);
+        
+        // Multi-layered Glowing Neon Heart Path
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = '#ff3366';
+        ctx.shadowColor = '#ff0055';
+        ctx.shadowBlur = 30;
+        
+        ctx.beginPath();
+        for (let t = 0; t <= Math.PI * 2; t += 0.02) {
+          const pos = getHeartPoint(t, scale);
+          if (t === 0) ctx.moveTo(pos.x, pos.y);
+          else ctx.lineTo(pos.x, pos.y);
+        }
+        ctx.closePath();
+        ctx.stroke();
+
+        // Inner glowing accent line
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.shadowBlur = 10;
+        ctx.stroke();
+
+        // Inner Text
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.font = `bold ${Math.min(width * 0.07, 44)}px 'Poppins', sans-serif`;
+        ctx.shadowColor = '#ff1a53';
+        ctx.shadowBlur = 15;
+        ctx.fillText("I Love ❤️ You", 0, -10);
+
+        ctx.font = `italic 500 ${Math.min(width * 0.032, 20)}px 'Poppins', sans-serif`;
+        ctx.fillStyle = '#ffe6ec';
+        ctx.fillText("Always & Forever", 0, 30);
+        ctx.restore();
+
+        // Random Firework Pops
+        if (Math.random() < 0.06) {
+          addFirework(
+            width / 2 + (Math.random() - 0.5) * 350,
+            height / 2 + (Math.random() - 0.5) * 300
+          );
+        }
+
+        // Render fireworks
+        for (let i = fireworks.length - 1; i >= 0; i--) {
+          const f = fireworks[i];
+          f.x += f.vx;
+          f.y += f.vy;
+          f.alpha -= 0.02;
+          if (f.alpha <= 0) {
+            fireworks.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = f.alpha;
+          ctx.fillStyle = f.color;
+          ctx.shadowColor = f.color;
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, 2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      requestAnimationFrame(render);
+    }
+
+    // Interaction Trigger
+    overlay.addEventListener('click', () => {
+      overlay.style.opacity = '0';
+      setTimeout(() => overlay.style.display = 'none', 800);
+      initAudio();
+
+      // Step 1: Visualizer transition
+      stage = 1;
+      setTimeout(() => {
+        // Step 2: Particle countdown
+        stage = 2;
+        applyTextToParticles(texts[0]);
+      }, 1500);
+    });
+
+    render();
+  </script>
+</body>
+</html>
